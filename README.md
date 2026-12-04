@@ -1,35 +1,43 @@
 # BorderlessFS
 
-BorderlessFS sets the display mode for Microsoft Flight Simulator 2024 and launches the simulator. It runs on Windows x64 without an installer or Go.
+BorderlessFS changes the display mode in Microsoft Flight Simulator 2024 and starts the simulator. It runs on Windows x64 without an installer.
 
-## Getting started
+## Download
 
-1. Download `BorderlessFS-<tag>-x64.zip` from [GitHub Releases](https://github.com/ziul510/BorderlessFS/releases). Extract it and open `BorderlessFS.exe`.
-2. Close MSFS 2024 before changing modes. Check the configuration path in the bar at the bottom. Select **Fullscreen**, **Windowed**, or **Borderless**. Borderless fills the display without a window frame.
-3. When your selection is highlighted, click **Start Sim**. BorderlessFS uses the edition that owns the standard config unless you choose an executable.
+Open a successful [Build Windows release run](https://github.com/ziul510/BorderlessFS/actions/workflows/build.yml). Under **Artifacts**, download `BorderlessFS-manual-x64`. Extract it, then run `BorderlessFS.exe`.
 
-## If a file is missing
+Published builds appear under [Releases](https://github.com/ziul510/BorderlessFS/releases) as `BorderlessFS-<tag>-x64.zip`.
 
-If the configuration is missing, run MSFS 2024 once and close it. Reopen BorderlessFS or click the bottom bar and choose **Locate file**. Select the simulator's `UserCfg.opt`. The standard locations are:
+## Change the display mode
 
-- Steam: `%APPDATA%\Microsoft Flight Simulator 2024\UserCfg.opt`
-- Microsoft Store or Xbox: `%LOCALAPPDATA%\Packages\Microsoft.Limitless_8wekyb3d8bbwe\LocalCache\UserCfg.opt`
+1. Close MSFS 2024. Open BorderlessFS and check the `UserCfg.opt` path in the bottom bar.
+2. Select **Fullscreen**, **Windowed**, or **Borderless**. The highlight shows the saved mode. Borderless fills the display without a frame.
+3. Click **Start Sim**. BorderlessFS uses the Steam or Xbox installation that matches the standard config path. A selected executable takes priority.
 
-If the simulator is missing, click **Start Sim**, then type the path or click **Browse** and select `FlightSimulator2024.exe`. If Windows blocks direct launch, BorderlessFS can request launch through Steam or Xbox when it detects the corresponding MSFS 2024 installation. Right-click **Start Sim** to choose a different executable. BorderlessFS remembers these selections for your Windows account.
+## Find a missing file
 
-If saving fails, close MSFS 2024 and any editor holding `UserCfg.opt`. Check that you can write to the file. If the app reports that the Video section is missing or invalid, check that you selected the MSFS 2024 configuration.
+If `UserCfg.opt` is missing, start MSFS 2024 once, then close it. Click the bottom bar in BorderlessFS and choose **Locate file**. Check the path for your edition.
+
+| Edition | Configuration file |
+| --- | --- |
+| Steam | `%APPDATA%\Microsoft Flight Simulator 2024\UserCfg.opt` |
+| Microsoft Store or Xbox | `%LOCALAPPDATA%\Packages\Microsoft.Limitless_8wekyb3d8bbwe\LocalCache\UserCfg.opt` |
+
+If **Start Sim** asks for an executable, use **Browse** to select `FlightSimulator2024.exe`, then click **Save & Start**. Right-click **Start Sim** to select a different executable. If Windows blocks direct launch, BorderlessFS can request launch through Steam or Xbox when it detects the matching installation.
+
+If a mode change fails, close MSFS 2024 and any editor that has `UserCfg.opt` open. If BorderlessFS reports a missing or invalid `Video` section, check that you selected the MSFS 2024 config.
 
 ## Build from source
 
-On Windows x64, use Go 1.26 or later and PowerShell 7.
+Use Go 1.26 or later and PowerShell 7 on Windows x64.
 
 ```powershell
 pwsh -File scripts/build.ps1
 pwsh -File scripts/package.ps1
 ```
 
-Find the EXE, ZIP, and ZIP checksum in the `BorderlessFS-build` folder under your temporary directory. The ZIP also contains `SHA256SUMS.txt`. You can download the same files from a manual run of the [Build Windows release workflow](.github/workflows/build.yml).
+Find `BorderlessFS.exe`, `BorderlessFS-manual-x64.zip`, and its SHA-256 checksum in `%TEMP%\BorderlessFS-build`.
 
 ## License
 
-[Apache License 2.0](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES) for bundled components. Press Ctrl+L to view the licenses in the app.
+[Apache License 2.0](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES), or press `Ctrl+L` in BorderlessFS.
