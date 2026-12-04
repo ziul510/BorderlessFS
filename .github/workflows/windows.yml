@@ -1,0 +1,34 @@
+name: Windows checks
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      CGO_ENABLED: '0'
+      GOOS: windows
+      GOARCH: amd64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: go.mod
+      - name: Check source
+        shell: pwsh
+        run: |
+          $unformatted = gofmt -l .
+          if ($LASTEXITCODE -ne 0 -or $unformatted) { throw "Unformatted Go source: $unformatted" }
+          go test ./...
+          if ($LASTEXITCODE -ne 0) { throw 'Go tests failed.' }
+          go vet ./...
+          if ($LASTEXITCODE -ne 0) { throw 'Go vet failed.' }
+      - name: Build Windows executable
+        shell: pwsh
+        run: ./scripts/build.ps1 -OutputDir (Join-Path $env:RUNNER_TEMP 'BorderlessFS')

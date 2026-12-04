@@ -1,0 +1,15 @@
+Dependency,Version,License,NoticeSHA256
+github.com/alecthomas/chroma/v2,v2.27.0,MIT AND OFL-1.1,da5bf3230a7519da081b724e743d1ea6a9009ce0fcb650f39d2adc577b74ea66
+github.com/dlclark/regexp2/v2,v2.14.0,MIT,d4b7f30d7e0b073665cefecf6ee0c33f3e56fbb21f045db8455ea6647a85775f
+github.com/ebitengine/purego,v0.11.3,Apache-2.0,7e3e7349b551cf89eda80bb2842b5e042a8ba86792b7b24508ee0575b6d65f3e
+github.com/go-gui-org/go-glyph,v1.31.0,MIT,e2b87949c08cfa4924a74811c2f25055be06f50c279403a72d18b27b4c360ea4
+github.com/go-gui-org/go-gui,v0.101.0,MIT,d24e805dcd8ac02e240fefdfc1d19c9cdc942e028bdb72577d1f6811d65bac14
+github.com/go-pdf/fpdf,v0.9.0,MIT,47e7ce7019f3fed39b74e2f6cc15ec87227652ecbfa78a0685c520a2e27b9efc
+github.com/go-text/typesetting,v0.3.5,BSD-3-Clause AND Unlicense,f1c73b69c96e5ab224f1ea9731cd36c8bdfe4d4d5cad60e916bcfa02c9e5dd2b
+github.com/rivo/uniseg,v0.4.7,MIT,76dca225836c46dae1559148296c27ebb89f9051b83c8e0c0d8eb4214fccb2e0
+github.com/tdewolff/parse/v2,v2.25.0,MIT,18b57d44fb2f0ec44de4a8e911f94b92a5a5e16b23e29d7ed3a008723dd72b7b
+github.com/yuin/goldmark-emoji,v1.0.6,MIT,a6e8e7dd3cf062d38cb930b105294c659bb782a119938760484419c63baa978c
+github.com/yuin/goldmark,v1.8.7,MIT,7847e19e72ac3c0a41f144d3302c8428fe1ccd43adc4a3d70a6b2fedbf86eecb
+golang.org/x/image,v0.48.0,BSD-3-Clause,0e59a41612b3af06c4bf3dbf043079f2023f2b24c420fcb89090297758c7bf0c
+golang.org/x/sys,v0.50.0,BSD-3-Clause,0e59a41612b3af06c4bf3dbf043079f2023f2b24c420fcb89090297758c7bf0c
+golang.org/x/text,v0.44.0,BSD-3-Clause,0e59a41612b3af06c4bf3dbf043079f2023f2b24c420fcb89090297758c7bf0c

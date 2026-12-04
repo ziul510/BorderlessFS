@@ -1,0 +1,13 @@
+/dist/
+/build/
+/BorderlessFS.exe
+*.syso
+*.zip
+*.zip.sha256
+*.log
+*.tmp
+.env*
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini

@@ -1,0 +1,128 @@
+name: Dependabot licenses
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, synchronize]
+    paths: [go.mod, go.sum]
+  push:
+    branches: [main]
+    paths:
+      - '**.go'
+      - go.mod
+      - go.sum
+      - scripts/licenses.ps1
+      - THIRD_PARTY_NOTICES
+      - third_party/**
+      - .github/workflows/dependency-licenses.yml
+  workflow_dispatch:
+    inputs:
+      pull_request:
+        description: Open Dependabot PR number. Leave blank to check main.
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: dependency-licenses-${{ github.event.pull_request.number || inputs.pull_request || 'baseline' }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    if: >-
+      github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.head_ref, 'dependabot/'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      head: ${{ steps.fetch.outputs.head }}
+    permissions:
+      contents: read
+      pull-requests: read
+    env:
+      PR_NUMBER: ${{ github.event.pull_request.number || inputs.pull_request }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Fetch the exact Dependabot commit
+        id: fetch
+        if: env.PR_NUMBER != ''
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $head = ./scripts/licenses.ps1 -Mode Target -PullRequest $env:PR_NUMBER
+          if ($env:EVENT_HEAD -and $head -ne $env:EVENT_HEAD) { throw 'The pull request moved.' }
+          if ($head -cnotmatch '^[a-f0-9]{40,64}$') { throw 'Invalid pull request SHA.' }
+          "head=$head" >> $env:GITHUB_OUTPUT
+          $auth = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("x-access-token:$env:GH_TOKEN"))
+          Write-Output "::add-mask::$auth"
+          $env:GIT_CONFIG_COUNT = '1'
+          $env:GIT_CONFIG_KEY_0 = "http.$env:GITHUB_SERVER_URL/.extraheader"
+          $env:GIT_CONFIG_VALUE_0 = "AUTHORIZATION: basic $auth"
+          git fetch --no-tags origin $head
+          if ($LASTEXITCODE -ne 0) { throw 'Could not fetch the pull request commit.' }
+      - name: Check licenses and generate notice updates
+        shell: pwsh
+        env:
+          PR_HEAD: ${{ steps.fetch.outputs.head }}
+          GOTOOLCHAIN: local
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:GOBIN = Join-Path $env:RUNNER_TEMP 'license-tools'
+          go install github.com/google/licenseclassifier/v2/tools/identify_license@v2.0.0
+          if ($LASTEXITCODE -ne 0) { throw 'Could not install the license classifier.' }
+          $env:PATH = $env:GOBIN + [IO.Path]::PathSeparator + $env:PATH
+          if ($env:PR_HEAD) {
+            ./scripts/licenses.ps1 -Mode Audit -Revision $env:PR_HEAD -ResultDir (Join-Path $env:RUNNER_TEMP 'license-result')
+          } else {
+            ./scripts/licenses.ps1 -Mode Verify
+          }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: steps.fetch.outputs.head != ''
+        with:
+          name: license-result
+          path: ${{ runner.temp }}/license-result/
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: scan
+    if: >-
+      always() && needs.scan.outputs.head != '' &&
+      (needs.scan.result == 'success' || needs.scan.result == 'failure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: needs.scan.result == 'success'
+        with:
+          name: license-result
+          path: ${{ runner.temp }}/license-result/
+      - name: Post results and update notices
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_HEAD: ${{ needs.scan.outputs.head }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pull_request }}
+        run: |
+          ./scripts/licenses.ps1 -Mode Publish -Revision $env:PR_HEAD -PullRequest $env:PR_NUMBER -ResultDir (Join-Path $env:RUNNER_TEMP 'license-result')
