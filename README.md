@@ -12,9 +12,11 @@ Published builds appear under [Releases](https://github.com/ziul510/BorderlessFS
 
 1. Close MSFS 2024. Open BorderlessFS and check the `UserCfg.opt` path in the bottom bar.
 2. Select **Fullscreen**, **Windowed**, or **Borderless**. The highlight shows the saved mode. Borderless fills the display without a frame.
-3. Click **Start Sim**. BorderlessFS uses the Steam or Xbox installation that matches the standard config path. A selected executable takes priority.
+3. Click **Start Sim**. A selected executable takes priority. Otherwise, BorderlessFS prefers the edition that matches the config path when that edition is detected.
 
 ## Find a missing file
+
+On startup, BorderlessFS checks the standard paths before a saved custom path. To use a custom file when a standard file exists, select it from the bottom bar for that session.
 
 If `UserCfg.opt` is missing, start MSFS 2024 once, then close it. Click the bottom bar in BorderlessFS and choose **Locate file**. Check the path for your edition.
 

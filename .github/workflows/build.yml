@@ -1,6 +1,7 @@
 name: Build Windows release
 
 on:
+  pull_request:
   release:
     types: [published]
   workflow_dispatch:
@@ -25,6 +26,8 @@ jobs:
         shell: pwsh
         run: |
           $output = Join-Path $env:RUNNER_TEMP 'BorderlessFS'
+          go test ./...
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./scripts/build.ps1 -OutputDir $output
           ./scripts/package.ps1 -OutputDir $output -Tag $env:PACKAGE_TAG
       - name: Upload package

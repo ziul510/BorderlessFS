@@ -35,6 +35,7 @@ type application struct {
 	current     mode
 	canEdit     bool
 	target      launchTarget
+	sessionEXE  string
 	status      string
 	failed      bool
 	busy        bool
@@ -58,7 +59,8 @@ func main() {
 			w.TitlebarDark(true)
 			w.SetView(mainView)
 			runTask(w, "Finding MSFS 2024…", func(a application) application {
-				settingsErr := gui.LoadSettings(w, &a.prefs)
+				prefs, settingsErr := loadPreferences(w)
+				a.prefs = prefs
 				a.config = selectConfig(a.prefs.Config)
 				a.readConfig()
 				a.findTarget()
@@ -132,7 +134,7 @@ func clearStatusLater(w *gui.Window, id uint64) {
 func (a *application) readConfig() {
 	a.current, a.canEdit, a.status, a.failed = unknown, false, "", false
 	if a.config == "" {
-		a.status = "UserCfg.opt not found. Select the file to continue."
+		a.status, a.failed = "UserCfg.opt not found. Select the file to continue.", true
 		return
 	}
 	current, err := readMode(a.config)
@@ -142,18 +144,25 @@ func (a *application) readConfig() {
 	}
 	a.current, a.canEdit = current, true
 	if current == unknown {
-		a.status = "Display mode is unknown. Choose a mode to set it."
+		a.status = unknownModeStatus
 	}
 }
 
 // findTarget keeps explicit selections ahead of installation discovery
 func (a *application) findTarget() {
-	selected := preferredEXE(a.prefs.Executable)
-	if checkEXE(selected) == nil {
-		a.target = resolveLaunch(selected, nil)
-		return
+	selected := a.selectedEXE()
+	a.target = resolveLaunch(selected, nil)
+	if a.target.exe == "" {
+		a.target = resolveLaunch("", discovery(a.config, anyEdition))
 	}
-	a.target = resolveLaunch("", discovery(a.config, selected))
+}
+
+// selectedEXE keeps a manual pick active until the app restarts
+func (a *application) selectedEXE() string {
+	if a.sessionEXE != "" {
+		return a.sessionEXE
+	}
+	return preferredEXE(a.prefs.Executable)
 }
 
 // save reports persistence errors without interrupting the current session
@@ -166,7 +175,7 @@ func (a *application) save(w *gui.Window) {
 // selectMode updates the highlight only after rereading the saved configuration
 func selectMode(w *gui.Window, chosen mode) {
 	a := gui.State[application](w)
-	if !a.canEdit || a.busy || a.picking {
+	if !a.canEdit || a.busy || a.picking || chosen == a.current {
 		return
 	}
 	runTask(w, "Saving display mode…", func(a application) application {
@@ -197,6 +206,14 @@ func pickFile(w *gui.Window, title, path string, filters []gui.NativeFileFilter,
 				a.picking = false
 				if a.card == "" {
 					shadeWindow(w, 0)
+				} else if !w.DialogIsVisible() {
+					// The in-window picker takes the card's dialog slot
+					switch a.card {
+					case "missing-config":
+						showMissingConfig(w)
+					case "choose-exe":
+						drawEXEPrompt(w)
+					}
 				}
 				switch result.Status {
 				case gui.DialogOK:
@@ -226,9 +243,8 @@ func pickFile(w *gui.Window, title, path string, filters []gui.NativeFileFilter,
 // chooseConfig opens the Windows file picker without discarding the current file
 func chooseConfig(w *gui.Window) {
 	a := gui.State[application](w)
-	pickFile(w, "Select your UserCfg.opt", a.config,
-		[]gui.NativeFileFilter{{Name: "MSFS 2024 configuration", Extensions: []string{"opt"}}, {Name: "All files", Extensions: []string{"*"}}},
-		selectConfigFile)
+	// Configs can have backup names, and go-gui rejects wildcard extensions
+	pickFile(w, "Select your UserCfg.opt", a.config, nil, selectConfigFile)
 }
 
 // selectConfigFile remembers the selection only after it passes the Video check
@@ -245,7 +261,7 @@ func selectConfigFile(w *gui.Window, path string) {
 		a.config, a.prefs.Config, a.configError = path, path, ""
 		a.current, a.canEdit, a.status, a.failed = nextMode, true, "", false
 		if nextMode == unknown {
-			a.status = "Display mode is unknown. Choose a mode to set it."
+			a.status = unknownModeStatus
 		}
 		a.save(w)
 		a.findTarget()
@@ -265,7 +281,7 @@ func selectConfigFile(w *gui.Window, path string) {
 func browseEXE(w *gui.Window) {
 	a := gui.State[application](w)
 	pickFile(w, "Select executable (.exe)", a.exeInput, []gui.NativeFileFilter{
-		{Name: "Executable files", Extensions: []string{"exe"}}, {Name: "All files", Extensions: []string{"*"}},
+		{Name: "Executable files", Extensions: []string{"exe"}},
 	}, func(w *gui.Window, path string) {
 		a := gui.State[application](w)
 		a.exeInput, a.exeError = path, ""
@@ -298,7 +314,7 @@ func saveAndStart(w *gui.Window) {
 			a.exeError, a.status = err.Error(), ""
 			return a
 		}
-		a.prefs.Executable = path
+		a.prefs.Executable, a.sessionEXE = path, path
 		a.status, a.failed = message, false
 		a.findTarget()
 		a.save(w)
@@ -354,7 +370,7 @@ func windowEvent(event *gui.Event, w *gui.Window) {
 
 // requestLaunch reports the result of the launch request without inferring game state
 func (a *application) requestLaunch() error {
-	message, err := launch(a.config, a.prefs.Executable)
+	message, err := launchSelected(a.config, a.selectedEXE())
 	a.findTarget()
 	a.status, a.failed = message, err != nil
 	if err != nil {

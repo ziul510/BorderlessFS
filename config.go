@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -166,25 +167,28 @@ func (b *videoBlock) readFlag(line, body string, offset int) error {
 
 // currentMode recognizes partial flags when the recorded values agree
 func (b videoBlock) currentMode() mode {
-	w, fb, fs := b.flags[0].value, b.flags[1].value, b.flags[2].value
-	for _, value := range []string{w, fb, fs} {
-		if value != "" && value != "0" && value != "1" {
-			return unknown
-		}
-	}
-	var current mode
-	switch {
-	case w == "1" && fb != "1":
-		current = windowed
-	case fb == "1" && w != "1":
-		current = borderless
-	case (w == "0" && fb != "1") || (fb == "0" && w != "1") || (w == "" && fb == "" && fs == "1"):
-		current = fullscreen
-	}
-	if current != unknown && fs != "" && fs[0] != modeFlags[current][2] {
+	w, fb := b.flags[0].value, b.flags[1].value
+	wi, wErr := strconv.Atoi(w)
+	fbi, fbErr := strconv.Atoi(fb)
+	// An absent flag can be inferred, while a present non-binary value is ambiguous
+	if (w != "" && (wErr != nil || wi < 0 || wi > 1)) ||
+		(fb != "" && (fbErr != nil || fbi < 0 || fbi > 1)) {
 		return unknown
 	}
-	return current
+	switch {
+	case w == "" && fb == "":
+		// The optional legacy flag is a fallback only when both main flags are absent
+		if fs, err := strconv.Atoi(b.flags[2].value); err == nil && fs == 1 {
+			return fullscreen
+		}
+	case wi == 1 && fbi == 0:
+		return windowed
+	case fbi == 1 && wi == 0:
+		return borderless
+	case wi == 0 && fbi == 0:
+		return fullscreen
+	}
+	return unknown
 }
 
 // setMode replaces tokens and inserts missing required keys in the original encoding

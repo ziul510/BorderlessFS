@@ -6,13 +6,14 @@ import (
 )
 
 const (
-	windowWidth  = 480
-	windowHeight = 284
-	trackWidth   = 444
-	trackHeight  = 64
-	thumbWidth   = (trackWidth - 8) / 3.0
-	cellWidth    = trackWidth / 3.0
-	statusHint   = "Takes effect the next time the simulator starts"
+	windowWidth       = 480
+	windowHeight      = 284
+	trackWidth        = 444
+	trackHeight       = 64
+	thumbWidth        = (trackWidth - 8) / 3.0
+	cellWidth         = trackWidth / 3.0
+	statusHint        = "Takes effect the next time the simulator starts"
+	unknownModeStatus = "Display mode is unknown. Choose a mode to set it."
 )
 
 var (
@@ -38,7 +39,7 @@ func mainView(w *gui.Window) gui.View {
 		switch {
 		case a.failed:
 			statusColor = failure
-		case a.current == unknown && !a.busy:
+		case status == unknownModeStatus:
 			statusColor = warning
 		}
 	}

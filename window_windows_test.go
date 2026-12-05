@@ -30,6 +30,9 @@ func TestModeSelector(t *testing.T) {
 			t.Fatalf("selector=%v saved=%v expected=%v error=%v", a.current, current, expected, err)
 		}
 	}
+	if err := w.TestKey("mode-selector", gui.KeyLeft, 0); err != nil || a.busy {
+		t.Fatalf("arrow at selector boundary started work: %v", err)
+	}
 }
 
 // TestStartPrompt keeps a wrong executable in the correction flow
@@ -67,6 +70,40 @@ func TestConfigFooter(t *testing.T) {
 	}
 	if !w.DialogIsVisible() {
 		t.Fatal("the footer did not open the missing-config prompt")
+	}
+}
+
+// TestBrowseActions catches filter errors before the picker reaches a native backend
+func TestBrowseActions(t *testing.T) {
+	a := &application{}
+	w := testWindow(t, a)
+	showMissingConfig(w)
+	w.FrameFn()
+	locateID := w.FocusID()
+	if err := w.TestClick(locateID); err != nil {
+		t.Fatal(err)
+	}
+	if !a.picking || !strings.HasSuffix(w.FocusID(), "fb_list") {
+		t.Fatalf("config picker did not open: focus=%q status=%q", w.FocusID(), a.status)
+	}
+	w.DialogDismiss()
+	if a.picking || !w.DialogIsVisible() || a.card != "missing-config" {
+		t.Fatal("cancel did not restore the config card")
+	}
+
+	showEXEPrompt(w)
+	a.exeInput = filepath.Join(t.TempDir(), simulatorEXE)
+	w.FrameFn()
+	browseID := strings.TrimSuffix(w.FocusID(), "exe-path") + "browse-exe"
+	if err := w.TestClick(browseID); err != nil {
+		t.Fatal(err)
+	}
+	if !a.picking || !strings.HasSuffix(w.FocusID(), "fb_list") {
+		t.Fatalf("executable picker did not open: focus=%q status=%q", w.FocusID(), a.status)
+	}
+	w.DialogDismiss()
+	if a.picking || !w.DialogIsVisible() || !strings.HasSuffix(w.FocusID(), "exe-path") || a.exeInput == "" {
+		t.Fatal("cancel did not restore the executable card and draft")
 	}
 }
 
