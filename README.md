@@ -1,6 +1,13 @@
+
 # BorderlessFS
 
-BorderlessFS changes the display mode in Microsoft Flight Simulator 2024 and starts the simulator. It runs on Windows x64 without an installer.
+BorderlessFS changes the display mode in Microsoft Flight Simulator 2024 and starts the simulator. It runs on Windows x64 without an installer
+
+<br>
+<p align="center">
+  <img width="312" height="204" alt="20260907_070420_d366563dac70536b_borderlessfs"  src="https://github.com/user-attachments/assets/8144593f-655a-4ab0-8c8b-144b6e91b3f7" />
+</p>
+<br>
 
 ## Download
 
