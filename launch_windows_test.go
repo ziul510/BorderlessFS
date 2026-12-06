@@ -90,6 +90,33 @@ func TestConfigSelection(t *testing.T) {
 	}
 }
 
+// TestMatchStartupConfig prevents editing a stale config after switching editions
+func TestMatchStartupConfig(t *testing.T) {
+	t.Setenv("APPDATA", t.TempDir())
+	t.Setenv("LOCALAPPDATA", t.TempDir())
+	t.Setenv("BORDERLESSFS_USERCFG", "")
+	paths := standardConfigs()
+	if got := matchStartupConfig(paths[steam], paths[steam], xbox); got != "" {
+		t.Fatalf("missing Xbox config should leave no selection: %q", got)
+	}
+	custom := filepath.Join(t.TempDir(), "custom.opt")
+	writeFile(t, custom, "fixture")
+	if got := matchStartupConfig(paths[steam], custom, xbox); got != custom {
+		t.Fatalf("missing Xbox config should allow a saved custom path: %q", got)
+	}
+	if err := os.MkdirAll(filepath.Dir(paths[xbox]), 0700); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, paths[xbox], "fixture")
+	if got := matchStartupConfig(paths[steam], custom, xbox); got != paths[xbox] {
+		t.Fatalf("Xbox fallback should select its config: %q", got)
+	}
+	t.Setenv("BORDERLESSFS_USERCFG", paths[steam])
+	if got := matchStartupConfig(paths[steam], custom, xbox); got != paths[steam] {
+		t.Fatalf("explicit config should keep precedence: %q", got)
+	}
+}
+
 // TestSessionExecutable keeps Save & Start in effect until a fresh startup
 func TestSessionExecutable(t *testing.T) {
 	override := filepath.Join(t.TempDir(), simulatorEXE)

@@ -33,6 +33,25 @@ func TestModeSelector(t *testing.T) {
 	if err := w.TestKey("mode-selector", gui.KeyLeft, 0); err != nil || a.busy {
 		t.Fatalf("arrow at selector boundary started work: %v", err)
 	}
+
+	// The simulator or an editor can change the file while the window stays open
+	writeFile(t, path, "{Video\n Windowed 1\n FullscreenBorderless 0\n}\n")
+	if err := w.TestClick(gui.ScopeID("mode-selector", "mode-Fullscreen")); err != nil {
+		t.Fatal(err)
+	}
+	waitForTask(t, w, a)
+	if current, err := readMode(path); err != nil || current != fullscreen {
+		t.Fatalf("reselecting the highlighted mode left disk at %v: %v", current, err)
+	}
+
+	// Reselecting the saved mode preserves inferred flags and legacy numeric spelling
+	unchanged := "{Video\n Windowed +00\n}\n"
+	writeFile(t, path, unchanged)
+	if err := w.TestClick(gui.ScopeID("mode-selector", "mode-Fullscreen")); err != nil {
+		t.Fatal(err)
+	}
+	waitForTask(t, w, a)
+	assertFile(t, path, unchanged)
 }
 
 // TestStartPrompt keeps a wrong executable in the correction flow

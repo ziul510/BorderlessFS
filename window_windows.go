@@ -164,13 +164,18 @@ func modeControl(w *gui.Window, a *application, m *windowMotion) gui.View {
 		ID: "mode-selector", Sizing: gui.FillFill, Padding: gui.NoPadding, SizeBorder: gui.NoBorder,
 		Opacity: gui.Some(opacity), Focusable: a.canEdit, Content: views,
 		OnKeyDown: func(ctx gui.EventCtx) {
+			var step mode
 			switch ctx.Event.KeyCode {
 			case gui.KeyLeft:
-				selectMode(ctx.Window, min(borderless, max(fullscreen, a.current-1)))
+				step = -1
 			case gui.KeyRight:
-				selectMode(ctx.Window, min(borderless, max(fullscreen, a.current+1)))
+				step = 1
 			default:
 				return
+			}
+			// Arrow keys at either edge do not reselect the current mode
+			if next := min(borderless, max(fullscreen, a.current+step)); next != a.current {
+				selectMode(ctx.Window, next)
 			}
 			ctx.Consume()
 		},

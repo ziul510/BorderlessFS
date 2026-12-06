@@ -62,8 +62,9 @@ func main() {
 				prefs, settingsErr := loadPreferences(w)
 				a.prefs = prefs
 				a.config = selectConfig(a.prefs.Config)
-				a.readConfig()
 				a.findTarget()
+				a.config = matchStartupConfig(a.config, a.prefs.Config, a.target.route)
+				a.readConfig()
 				if settingsErr != nil {
 					a.status, a.failed = "Could not load saved selections.", true
 				}
@@ -175,7 +176,7 @@ func (a *application) save(w *gui.Window) {
 // selectMode updates the highlight only after rereading the saved configuration
 func selectMode(w *gui.Window, chosen mode) {
 	a := gui.State[application](w)
-	if !a.canEdit || a.busy || a.picking || chosen == a.current {
+	if !a.canEdit || a.busy || a.picking {
 		return
 	}
 	runTask(w, "Saving display mode…", func(a application) application {

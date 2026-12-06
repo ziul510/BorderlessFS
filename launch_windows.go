@@ -89,6 +89,25 @@ func selectConfig(saved string) string {
 	return ""
 }
 
+// matchStartupConfig keeps the selector on the edition automatic discovery will launch
+func matchStartupConfig(config, saved string, route edition) string {
+	source := configEdition(config)
+	// The override can deliberately point to a config from another edition
+	if source == anyEdition || route == anyEdition || route == source ||
+		config == strings.TrimSpace(os.Getenv("BORDERLESSFS_USERCFG")) {
+		return config
+	}
+	path := standardConfigs()[route]
+	if fileExists(path) {
+		return path
+	}
+	// A remembered custom config remains useful before the first simulator run
+	if configEdition(saved) == anyEdition && fileExists(saved) {
+		return saved
+	}
+	return ""
+}
+
 // checkEXE accepts the 2024 binary name and excludes legacy installs and aliases
 func checkEXE(path string) error {
 	name := filepath.Base(path)

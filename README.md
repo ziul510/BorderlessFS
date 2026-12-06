@@ -16,7 +16,7 @@ Published builds appear under [Releases](https://github.com/ziul510/BorderlessFS
 
 ## Find a missing file
 
-On startup, BorderlessFS checks the standard paths before a saved custom path. To use a custom file when a standard file exists, select it from the bottom bar for that session.
+On startup, BorderlessFS checks the standard paths before a saved custom path. If automatic discovery finds only the other edition, BorderlessFS uses that edition's standard config. To use a custom file when a standard file exists, select it from the bottom bar for that session.
 
 If `UserCfg.opt` is missing, start MSFS 2024 once, then close it. Click the bottom bar in BorderlessFS and choose **Locate file**. Check the path for your edition.
 
