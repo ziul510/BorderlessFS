@@ -31,4 +31,4 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Go vet failed.' }
       - name: Build Windows executable
         shell: pwsh
-        run: ./scripts/build.ps1 -OutputDir (Join-Path $env:RUNNER_TEMP 'BorderlessFS')
+        run: ./scripts/build.ps1
