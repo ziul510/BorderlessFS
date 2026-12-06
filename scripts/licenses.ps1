@@ -22,9 +22,7 @@ function Read-Notice([string]$Path) {
 
 # Scan modules from trusted app files and manifests only
 function Get-Inventory([string]$Ref) {
-    $stagePath = Join-Path ([IO.Path]::GetTempPath()) ('borderlessfs-audit-' + [guid]::NewGuid().ToString('N'))
-    [void][IO.Directory]::CreateDirectory($stagePath)
-    $stage = Get-Item -LiteralPath $stagePath
+    $stage = [IO.Directory]::CreateTempSubdirectory('borderlessfs-audit-')
     Push-Location $stage.FullName
     try {
         foreach ($file in @('appinfo.toml', 'LICENSE', 'THIRD_PARTY_NOTICES', 'assets')) {
@@ -79,13 +77,9 @@ function Get-Inventory([string]$Ref) {
                 $notices += "SVG Spinners (MIT)$([char]10)$(Read-Notice (Join-Path $dependency.Dir 'gui/assets/svg-spinners/LICENSE'))"
             }
             $notice = ($notices -join ([string][char]10 + [char]10))
-            # ComputeHash + manual hex instead of .NET Core-only HashData/ToHexString
-            $sha = [Security.Cryptography.SHA256]::Create()
-            try { $noticeBytes = $sha.ComputeHash($utf8.GetBytes($notice)) } finally { $sha.Dispose() }
-            $noticeHash = (($noticeBytes | ForEach-Object { $_.ToString('x2') }) -join '')
             [PSCustomObject]@{
                 Dependency = $dependency.Path; Version = $dependency.Version; License = ($licenses -join ' AND ')
-                NoticeSHA256 = $noticeHash
+                NoticeSHA256 = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($utf8.GetBytes($notice))).ToLowerInvariant()
                 Notice = $notice
             }
         }
@@ -93,7 +87,7 @@ function Get-Inventory([string]$Ref) {
     } finally {
         Pop-Location
         $resolved = (Resolve-Path -LiteralPath $stage.FullName).Path
-        $tempRoot = ([IO.Path]::GetTempPath()).TrimEnd([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
+        $tempRoot = [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetTempPath()) + [IO.Path]::DirectorySeparatorChar
         if ($resolved.StartsWith($tempRoot, [StringComparison]::OrdinalIgnoreCase) -and $resolved -eq $stage.FullName) {
             Remove-Item -LiteralPath $resolved -Recurse -Force
         }
