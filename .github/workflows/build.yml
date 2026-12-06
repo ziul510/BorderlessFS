@@ -35,7 +35,7 @@ jobs:
         with:
           name: BorderlessFS-${{ env.PACKAGE_TAG }}-x64
           path: |
-            ${{ runner.temp }}/BorderlessFS/BorderlessFS.exe
+            ${{ runner.temp }}/BorderlessFS/BorderlessFS-${{ env.PACKAGE_TAG }}.exe
             ${{ runner.temp }}/BorderlessFS/BorderlessFS-${{ env.PACKAGE_TAG }}-x64.zip
             ${{ runner.temp }}/BorderlessFS/BorderlessFS-${{ env.PACKAGE_TAG }}-x64.zip.sha256
           if-no-files-found: error
@@ -58,5 +58,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
+          exe="BorderlessFS-${RELEASE_TAG}.exe"
           package="BorderlessFS-${RELEASE_TAG}-x64.zip"
-          gh release upload --clobber -- "$RELEASE_TAG" BorderlessFS.exe "$package" "$package.sha256"
+
+          gh release upload --clobber -- "$RELEASE_TAG" "$exe" "$package" "$package.sha256"
