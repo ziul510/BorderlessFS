@@ -67,7 +67,6 @@ func TestInvalidVideo(t *testing.T) {
 	}
 	for _, input := range []string{
 		"{Video\n Windowed 1\n FullscreenBorderless 1\n}",
-		"{Video\n Windowed 1\n Fullscreen 1\n}",
 		"{Video\n Windowed 7\n}",
 	} {
 		writeFile(t, path, input)
@@ -76,6 +75,25 @@ func TestInvalidVideo(t *testing.T) {
 		}
 		if err := applyMode(path, fullscreen); err != nil {
 			t.Fatal(err)
+		}
+	}
+}
+
+// TestLegacyModeFlags covers values the Python parser reads as ordinary integers
+func TestLegacyModeFlags(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "UserCfg.opt")
+	for _, trial := range []struct {
+		flags string
+		want  mode
+	}{
+		{" Windowed 01\n FullscreenBorderless -0\n Fullscreen 1\n", windowed},
+		{" FullscreenBorderless +01\n Fullscreen 9\n", borderless},
+		{" Fullscreen 01\n", fullscreen},
+		{" Fullscreen 0\n", unknown},
+	} {
+		writeFile(t, path, "{Video\n"+trial.flags+"}\n")
+		if got, err := readMode(path); err != nil || got != trial.want {
+			t.Errorf("%q gives mode %v, error %v, want %v", trial.flags, got, err, trial.want)
 		}
 	}
 }

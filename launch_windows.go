@@ -78,13 +78,32 @@ func configEdition(path string) edition {
 	return anyEdition
 }
 
-// selectConfig keeps the explicit choice ahead of the standard locations
+// selectConfig checks the live standard configs before a remembered custom path
 func selectConfig(saved string) string {
 	paths := standardConfigs()
-	for _, name := range []string{os.Getenv("BORDERLESSFS_USERCFG"), saved, paths[steam], paths[xbox]} {
+	for _, name := range []string{strings.TrimSpace(os.Getenv("BORDERLESSFS_USERCFG")), paths[steam], paths[xbox], saved} {
 		if fileExists(name) {
 			return name
 		}
+	}
+	return ""
+}
+
+// matchStartupConfig keeps the selector on the edition automatic discovery will launch
+func matchStartupConfig(config, saved string, route edition) string {
+	source := configEdition(config)
+	// The override can deliberately point to a config from another edition
+	if source == anyEdition || route == anyEdition || route == source ||
+		config == strings.TrimSpace(os.Getenv("BORDERLESSFS_USERCFG")) {
+		return config
+	}
+	path := standardConfigs()[route]
+	if fileExists(path) {
+		return path
+	}
+	// A remembered custom config remains useful before the first simulator run
+	if configEdition(saved) == anyEdition && fileExists(saved) {
+		return saved
 	}
 	return ""
 }
@@ -336,28 +355,34 @@ func executableEdition(path string) edition {
 	}
 }
 
-// discovery only scans the standard configuration's edition or the chosen executable's known edition
-func discovery(config, selected string) []install {
+// discovery keeps an explicit launch retry in its edition and otherwise finds installed copies
+func discovery(config string, retry edition) []install {
 	if autoDiscoveryDisabled() {
 		return nil
 	}
-	return discoverEditions(configEdition(config), executableEdition(selected))
+	if retry != anyEdition {
+		return []install{detectInstallation(retry)}
+	}
+	if source := configEdition(config); source != anyEdition {
+		matching := detectInstallation(source)
+		// A stale standard config should not hide the only installed edition
+		if matching.exe != "" || matching.registered {
+			return []install{matching}
+		}
+		if source == steam {
+			return []install{detectInstallation(xbox)}
+		}
+		return []install{detectInstallation(steam)}
+	}
+	return []install{detectInstallation(steam), detectInstallation(xbox)}
 }
 
-// discoverEditions preserves the selected edition ahead of the config default
-func discoverEditions(config, selected edition) []install {
-	source := selected
-	if source == anyEdition {
-		source = config
+// detectInstallation scans only the requested edition's known locations
+func detectInstallation(source edition) install {
+	if source == xbox {
+		return xboxInstall()
 	}
-	switch source {
-	case steam:
-		return []install{steamInstall(steamLibraries(steamRoots()))}
-	case xbox:
-		return []install{xboxInstall()}
-	default:
-		return []install{steamInstall(steamLibraries(steamRoots())), xboxInstall()}
-	}
+	return steamInstall(steamLibraries(steamRoots()))
 }
 
 type launchTarget struct {
@@ -375,6 +400,9 @@ func resolveLaunch(selected string, installs []install) launchTarget {
 		if candidate.exe != "" {
 			return launchTarget{exe: candidate.exe, route: candidate.edition}
 		}
+	}
+	// A protocol is a fallback when no direct executable is available
+	for _, candidate := range installs {
 		if candidate.registered {
 			return launchTarget{route: candidate.edition}
 		}
@@ -384,30 +412,27 @@ func resolveLaunch(selected string, installs []install) launchTarget {
 
 // preferredEXE gives an explicit selection precedence over discovery
 func preferredEXE(saved string) string {
-	if override := os.Getenv("BORDERLESSFS_SIM_EXE"); checkEXE(override) == nil {
+	if override := strings.TrimSpace(os.Getenv("BORDERLESSFS_SIM_EXE")); checkEXE(override) == nil {
 		return override
 	}
 	return saved
 }
 
-// launch applies the saved or explicitly configured override before discovery
-func launch(config, saved string) (string, error) {
-	return launchSelected(config, preferredEXE(saved))
-}
-
 // launchSelected retries an inaccessible executable only through an eligible detected installation
 func launchSelected(config, selected string) (string, error) {
+	retry := anyEdition
 	if selected != "" && checkEXE(selected) == nil {
 		err := startEXE(selected)
 		if err == nil {
 			return "Launch requested for " + simulatorEXE, nil
 		}
-		if !isUnavailable(err) || executableEdition(selected) == anyEdition {
+		retry = executableEdition(selected)
+		if !isUnavailable(err) || retry == anyEdition {
 			return "", err
 		}
 	}
 
-	installs := discovery(config, selected)
+	installs := discovery(config, retry)
 	for _, candidate := range installs {
 		if candidate.exe != "" && !strings.EqualFold(candidate.exe, selected) {
 			err := startEXE(candidate.exe)
@@ -418,12 +443,20 @@ func launchSelected(config, selected string) (string, error) {
 				return "", err
 			}
 		}
+	}
+	var routeErr error
+	// Try registered routes after exhausting the direct candidates
+	for _, candidate := range installs {
 		if candidate.registered {
 			if err := launchVia(candidate.edition); err != nil {
-				return "", fmt.Errorf("%s launch failed: %w", editionNames[candidate.edition], err)
+				routeErr = errors.Join(routeErr, fmt.Errorf("%s launch failed: %w", editionNames[candidate.edition], err))
+				continue
 			}
 			return "Launch requested through " + editionNames[candidate.edition], nil
 		}
+	}
+	if routeErr != nil {
+		return "", routeErr
 	}
 	if selected != "" {
 		return "", fmt.Errorf("%w. The selected executable is unavailable", errNoInstall)

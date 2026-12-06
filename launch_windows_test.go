@@ -55,6 +55,9 @@ func TestLaunchSelection(t *testing.T) {
 	if target := resolveLaunch("", []install{{edition: steam}, {edition: xbox, registered: true}}); target.route != xbox {
 		t.Fatalf("Xbox fallback missing: %+v", target)
 	}
+	if target := resolveLaunch("", []install{{edition: steam, registered: true}, {edition: xbox, exe: exe}}); target.exe != exe {
+		t.Fatalf("Steam protocol hid the Xbox executable: %+v", target)
+	}
 	if err := startEXE(exe); err == nil {
 		t.Fatal("accepted a launch of an invalid executable")
 	}
@@ -78,12 +81,56 @@ func TestConfigSelection(t *testing.T) {
 	if got := selectConfig(""); got != paths[steam] {
 		t.Fatalf("standard selection = %q", got)
 	}
-	if got := selectConfig(paths[xbox]); got != paths[xbox] {
-		t.Fatalf("saved selection = %q", got)
+	if got := selectConfig(paths[xbox]); got != paths[steam] {
+		t.Fatalf("standard path should precede saved path: %q", got)
 	}
 	t.Setenv("BORDERLESSFS_USERCFG", paths[xbox])
 	if got := selectConfig(paths[steam]); got != paths[xbox] {
 		t.Fatalf("override = %q", got)
+	}
+}
+
+// TestMatchStartupConfig prevents editing a stale config after switching editions
+func TestMatchStartupConfig(t *testing.T) {
+	t.Setenv("APPDATA", t.TempDir())
+	t.Setenv("LOCALAPPDATA", t.TempDir())
+	t.Setenv("BORDERLESSFS_USERCFG", "")
+	paths := standardConfigs()
+	if got := matchStartupConfig(paths[steam], paths[steam], xbox); got != "" {
+		t.Fatalf("missing Xbox config should leave no selection: %q", got)
+	}
+	custom := filepath.Join(t.TempDir(), "custom.opt")
+	writeFile(t, custom, "fixture")
+	if got := matchStartupConfig(paths[steam], custom, xbox); got != custom {
+		t.Fatalf("missing Xbox config should allow a saved custom path: %q", got)
+	}
+	if err := os.MkdirAll(filepath.Dir(paths[xbox]), 0700); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, paths[xbox], "fixture")
+	if got := matchStartupConfig(paths[steam], custom, xbox); got != paths[xbox] {
+		t.Fatalf("Xbox fallback should select its config: %q", got)
+	}
+	t.Setenv("BORDERLESSFS_USERCFG", paths[steam])
+	if got := matchStartupConfig(paths[steam], custom, xbox); got != paths[steam] {
+		t.Fatalf("explicit config should keep precedence: %q", got)
+	}
+}
+
+// TestSessionExecutable keeps Save & Start in effect until a fresh startup
+func TestSessionExecutable(t *testing.T) {
+	override := filepath.Join(t.TempDir(), simulatorEXE)
+	manual := filepath.Join(t.TempDir(), simulatorEXE)
+	writeTestEXE(t, override)
+	writeTestEXE(t, manual)
+	t.Setenv("BORDERLESSFS_SIM_EXE", override)
+	active := application{prefs: preferences{Executable: manual}, sessionEXE: manual}
+	if got := active.selectedEXE(); got != manual {
+		t.Fatalf("session selection = %q, want %q", got, manual)
+	}
+	restarted := application{prefs: active.prefs}
+	if got := restarted.selectedEXE(); got != override {
+		t.Fatalf("restart selection = %q, want %q", got, override)
 	}
 }
 

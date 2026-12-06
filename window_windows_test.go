@@ -30,6 +30,28 @@ func TestModeSelector(t *testing.T) {
 			t.Fatalf("selector=%v saved=%v expected=%v error=%v", a.current, current, expected, err)
 		}
 	}
+	if err := w.TestKey("mode-selector", gui.KeyLeft, 0); err != nil || a.busy {
+		t.Fatalf("arrow at selector boundary started work: %v", err)
+	}
+
+	// The simulator or an editor can change the file while the window stays open
+	writeFile(t, path, "{Video\n Windowed 1\n FullscreenBorderless 0\n}\n")
+	if err := w.TestClick(gui.ScopeID("mode-selector", "mode-Fullscreen")); err != nil {
+		t.Fatal(err)
+	}
+	waitForTask(t, w, a)
+	if current, err := readMode(path); err != nil || current != fullscreen {
+		t.Fatalf("reselecting the highlighted mode left disk at %v: %v", current, err)
+	}
+
+	// Reselecting the saved mode preserves inferred flags and legacy numeric spelling
+	unchanged := "{Video\n Windowed +00\n}\n"
+	writeFile(t, path, unchanged)
+	if err := w.TestClick(gui.ScopeID("mode-selector", "mode-Fullscreen")); err != nil {
+		t.Fatal(err)
+	}
+	waitForTask(t, w, a)
+	assertFile(t, path, unchanged)
 }
 
 // TestStartPrompt keeps a wrong executable in the correction flow
@@ -67,6 +89,40 @@ func TestConfigFooter(t *testing.T) {
 	}
 	if !w.DialogIsVisible() {
 		t.Fatal("the footer did not open the missing-config prompt")
+	}
+}
+
+// TestBrowseActions catches filter errors before the picker reaches a native backend
+func TestBrowseActions(t *testing.T) {
+	a := &application{}
+	w := testWindow(t, a)
+	showMissingConfig(w)
+	w.FrameFn()
+	locateID := w.FocusID()
+	if err := w.TestClick(locateID); err != nil {
+		t.Fatal(err)
+	}
+	if !a.picking || !strings.HasSuffix(w.FocusID(), "fb_list") {
+		t.Fatalf("config picker did not open: focus=%q status=%q", w.FocusID(), a.status)
+	}
+	w.DialogDismiss()
+	if a.picking || !w.DialogIsVisible() || a.card != "missing-config" {
+		t.Fatal("cancel did not restore the config card")
+	}
+
+	showEXEPrompt(w)
+	a.exeInput = filepath.Join(t.TempDir(), simulatorEXE)
+	w.FrameFn()
+	browseID := strings.TrimSuffix(w.FocusID(), "exe-path") + "browse-exe"
+	if err := w.TestClick(browseID); err != nil {
+		t.Fatal(err)
+	}
+	if !a.picking || !strings.HasSuffix(w.FocusID(), "fb_list") {
+		t.Fatalf("executable picker did not open: focus=%q status=%q", w.FocusID(), a.status)
+	}
+	w.DialogDismiss()
+	if a.picking || !w.DialogIsVisible() || !strings.HasSuffix(w.FocusID(), "exe-path") || a.exeInput == "" {
+		t.Fatal("cancel did not restore the executable card and draft")
 	}
 }
 

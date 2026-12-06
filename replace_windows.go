@@ -32,6 +32,10 @@ func applyMode(path string, target mode) error {
 	if err != nil {
 		return err
 	}
+	// The file may have changed since the selector last read it
+	if block.currentMode() == target {
+		return nil
+	}
 	updated := block.setMode(raw, target)
 	if bytes.Equal(raw, updated) {
 		return nil
