@@ -5,12 +5,15 @@ param([string]$OutputDir = (Join-Path ([IO.Path]::GetTempPath()) 'BorderlessFS-b
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $output = [IO.Path]::GetFullPath($OutputDir)
-$prefix = [IO.Path]::TrimEndingDirectorySeparator($repo) + [IO.Path]::DirectorySeparatorChar
+$prefix = $repo.TrimEnd([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
 if ($output -eq $repo -or $output.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
     throw 'Choose an output directory outside the checkout.'
 }
 [void][IO.Directory]::CreateDirectory($output)
-$stage = [IO.Directory]::CreateTempSubdirectory('borderlessfs-build-')
+# CreateTempSubdirectory is .NET Core only; build the path by hand for PS 5.1
+$stagePath = Join-Path ([IO.Path]::GetTempPath()) ('borderlessfs-build-' + [guid]::NewGuid().ToString('N'))
+[void][IO.Directory]::CreateDirectory($stagePath)
+$stage = Get-Item -LiteralPath $stagePath
 Push-Location $stage.FullName
 try {
     # Copy the app inputs so the generated resource never enters the checkout
@@ -33,7 +36,7 @@ try {
 } finally {
     Pop-Location
     $resolved = (Resolve-Path -LiteralPath $stage.FullName).Path
-    $tempRoot = [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetTempPath()) + [IO.Path]::DirectorySeparatorChar
+    $tempRoot = ([IO.Path]::GetTempPath()).TrimEnd([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
     if ($resolved.StartsWith($tempRoot, [StringComparison]::OrdinalIgnoreCase) -and $resolved -eq $stage.FullName) {
         Remove-Item -LiteralPath $resolved -Recurse -Force
     }

@@ -6,12 +6,15 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# ZipFile/ZipArchiveMode live in these assemblies on Windows PowerShell 5.1; a no-op on PowerShell 7
+try { Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction Stop } catch { }
+try { Add-Type -AssemblyName System.IO.Compression -ErrorAction Stop } catch { }
 if ($Tag -cnotmatch '^[A-Za-z0-9][A-Za-z0-9._-]*$') {
     throw 'The tag contains unsupported filename characters.'
 }
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $output = (Resolve-Path -LiteralPath $OutputDir).Path
-$prefix = [IO.Path]::TrimEndingDirectorySeparator($repo) + [IO.Path]::DirectorySeparatorChar
+$prefix = $repo.TrimEnd([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
 if ($output -eq $repo -or $output.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
     throw 'Choose an output directory outside the checkout.'
 }
