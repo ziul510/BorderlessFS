@@ -1,44 +1,38 @@
 # Package the executable and record SHA-256 for the ZIP
 [CmdletBinding()]
-param(
-    [string]$Tag = 'manual',
-    [string]$OutputDir = (Join-Path ([IO.Path]::GetTempPath()) 'BorderlessFS-build')
-)
+param([string]$Tag = 'manual')
 
 $ErrorActionPreference = 'Stop'
 if ($Tag -cnotmatch '^[A-Za-z0-9][A-Za-z0-9._-]*$') {
     throw 'The tag contains unsupported filename characters.'
 }
-$repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$output = (Resolve-Path -LiteralPath $OutputDir).Path
-$prefix = [IO.Path]::TrimEndingDirectorySeparator($repo) + [IO.Path]::DirectorySeparatorChar
-if ($output -eq $repo -or $output.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
-    throw 'Choose an output directory outside the checkout.'
-}
+Set-Location (Join-Path $PSScriptRoot '..')
+$repo = $PWD.Path
+$release = New-Item -ItemType Directory -Path 'dist/release' -Force
+$exeName = "BorderlessFS-$Tag.exe"
+$exePath = Join-Path $release.FullName $exeName
+$zipName = "BorderlessFS-$Tag-x64.zip"
+$zipPath = Join-Path $release.FullName $zipName
+$partial = "$zipPath.partial"
 
 $names = 'BorderlessFS.exe', 'LICENSE', 'THIRD_PARTY_NOTICES'
-$files = (Join-Path $output $names[0]), (Join-Path $repo $names[1]), (Join-Path $repo $names[2])
+$files = (Join-Path $repo 'build/BorderlessFS.exe'), (Join-Path $repo $names[1]), (Join-Path $repo $names[2])
 if (-not (Test-Path -LiteralPath $files[0] -PathType Leaf)) {
     throw 'BorderlessFS.exe is missing. Run scripts/build.ps1 first.'
 }
-$exeName = "BorderlessFS-$Tag.exe"
-$exePath = Join-Path $output $exeName
-$zipName = "BorderlessFS-$Tag-x64.zip"
-$zipPath = Join-Path $output $zipName
-$tempZip = Join-Path $output ('.borderlessfs-' + [guid]::NewGuid() + '.tmp')
+
+$stream = [IO.File]::Create($partial)
 try {
-    Copy-Item -LiteralPath $files[0] -Destination $exePath -Force
-    $archive = [IO.Compression.ZipFile]::Open($tempZip, [IO.Compression.ZipArchiveMode]::Create)
+    $archive = [IO.Compression.ZipArchive]::new($stream, [IO.Compression.ZipArchiveMode]::Create)
     try {
         for ($i = 0; $i -lt $names.Count; $i++) {
             [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $files[$i], $names[$i])
         }
     } finally { $archive.Dispose() }
+} finally { $stream.Dispose() }
 
-    $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $tempZip).Hash.ToLowerInvariant()
-    Move-Item -LiteralPath $tempZip -Destination $zipPath -Force
-    [IO.File]::WriteAllText("$zipPath.sha256", "$hash  $zipName" + [char]10, [Text.UTF8Encoding]::new($false))
-    Get-Item -LiteralPath $exePath, $zipPath, "$zipPath.sha256"
-} finally {
-    if (Test-Path -LiteralPath $tempZip) { Remove-Item -LiteralPath $tempZip }
-}
+Move-Item -LiteralPath $partial -Destination $zipPath -Force
+Copy-Item -LiteralPath $files[0] -Destination $exePath -Force
+$hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zipPath).Hash.ToLowerInvariant()
+[IO.File]::WriteAllText("$zipPath.sha256", "$hash  $zipName" + [char]10, [Text.UTF8Encoding]::new($false))
+Get-Item -LiteralPath $exePath, $zipPath, "$zipPath.sha256"

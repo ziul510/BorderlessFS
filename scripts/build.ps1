@@ -1,14 +1,10 @@
-# Build the desktop executable with its Windows icon outside the checkout
+# Build the desktop executable with its Windows icon into build/
 [CmdletBinding()]
-param([string]$OutputDir = (Join-Path ([IO.Path]::GetTempPath()) 'BorderlessFS-build'))
+param()
 
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$output = [IO.Path]::GetFullPath($OutputDir)
-$prefix = [IO.Path]::TrimEndingDirectorySeparator($repo) + [IO.Path]::DirectorySeparatorChar
-if ($output -eq $repo -or $output.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
-    throw 'Choose an output directory outside the checkout.'
-}
+$output = Join-Path $repo 'build'
 [void][IO.Directory]::CreateDirectory($output)
 $stage = [IO.Directory]::CreateTempSubdirectory('borderlessfs-build-')
 Push-Location $stage.FullName

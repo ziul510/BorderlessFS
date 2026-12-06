@@ -36,7 +36,7 @@ pwsh -File scripts/build.ps1
 pwsh -File scripts/package.ps1
 ```
 
-Find `BorderlessFS.exe`, `BorderlessFS-manual.exe`, `BorderlessFS-manual-x64.zip`, and its SHA-256 checksum in `%TEMP%\BorderlessFS-build`.
+Find `BorderlessFS.exe` in `build`, or the tagged executable, ZIP, and its SHA-256 checksum in `dist\release`.
 
 ## License
 
