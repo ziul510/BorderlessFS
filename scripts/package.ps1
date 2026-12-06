@@ -1,4 +1,4 @@
-# Package the executable and record SHA-256 for the ZIP and its contents
+# Package the executable and record SHA-256 for the ZIP
 [CmdletBinding()]
 param(
     [string]$Tag = 'manual',
@@ -30,13 +30,9 @@ try {
     Copy-Item -LiteralPath $files[0] -Destination $exePath -Force
     $archive = [IO.Compression.ZipFile]::Open($tempZip, [IO.Compression.ZipArchiveMode]::Create)
     try {
-        $checksums = for ($i = 0; $i -lt $names.Count; $i++) {
+        for ($i = 0; $i -lt $names.Count; $i++) {
             [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $files[$i], $names[$i])
-            $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $files[$i]).Hash.ToLowerInvariant()
-            "$hash  $($names[$i])"
         }
-        $writer = [IO.StreamWriter]::new($archive.CreateEntry('SHA256SUMS.txt').Open(), [Text.UTF8Encoding]::new($false))
-        try { $writer.Write(($checksums -join [char]10) + [char]10) } finally { $writer.Dispose() }
     } finally { $archive.Dispose() }
 
     $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $tempZip).Hash.ToLowerInvariant()
