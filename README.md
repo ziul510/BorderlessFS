@@ -4,9 +4,7 @@ BorderlessFS changes the display mode in Microsoft Flight Simulator 2024 and sta
 
 ## Download
 
-Open a successful [Build Windows release run](https://github.com/ziul510/BorderlessFS/actions/workflows/build.yml). Under **Artifacts**, download `BorderlessFS-manual-x64`. Extract it, then run `BorderlessFS.exe`.
-
-Published builds appear under [Releases](https://github.com/ziul510/BorderlessFS/releases) as `BorderlessFS-<tag>-x64.zip`.
+Published builds appear under [Releases](https://github.com/ziul510/BorderlessFS/releases) as `BorderlessFS-<version>-x64.zip`.
 
 ## Change the display mode
 
