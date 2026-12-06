@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/go-gui-org/go-gui/gui"
@@ -52,6 +53,45 @@ func TestModeSelector(t *testing.T) {
 	}
 	waitForTask(t, w, a)
 	assertFile(t, path, unchanged)
+}
+
+// TestStatusLabelDelay checks fast saves and requires a fresh delay for each change
+func TestStatusLabelDelay(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		a := &application{}
+		w := testWindow(t, a)
+		finish := make(chan struct{}, 1)
+		defer close(finish)
+		const saving = "Saving display mode…"
+		save := func(a application) application {
+			<-finish
+			a.status = ""
+			return a
+		}
+		checkVisible := func(elapsed time.Duration, want string) {
+			t.Helper()
+			time.Sleep(elapsed)
+			synctest.Wait()
+			w.FrameFn()
+			if got := a.statusLabel.visible.text; got != want {
+				t.Fatalf("visible status = %q, want %q", got, want)
+			}
+		}
+
+		runTask(w, saving, save, nil)
+		checkVisible(400*time.Millisecond, "")
+		finish <- struct{}{}
+		checkVisible(0, "")
+
+		// The first save's timer expires before the second save qualifies
+		runTask(w, saving, save, nil)
+		checkVisible(999*time.Millisecond, "")
+		checkVisible(time.Millisecond, saving)
+		finish <- struct{}{}
+		checkVisible(0, saving)
+		checkVisible(999*time.Millisecond, saving)
+		checkVisible(time.Millisecond, "")
+	})
 }
 
 // TestStartPrompt keeps a wrong executable in the correction flow

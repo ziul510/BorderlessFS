@@ -29,6 +29,18 @@ type preferences struct {
 	Executable string
 }
 
+// statusMessage keeps the label text and error color together
+type statusMessage struct {
+	text   string
+	failed bool
+}
+
+// statusLabel tracks the displayed message and the one waiting to replace it
+type statusLabel struct {
+	visible statusMessage
+	pending *statusMessage
+}
+
 type application struct {
 	prefs       preferences
 	config      string
@@ -40,6 +52,7 @@ type application struct {
 	failed      bool
 	busy        bool
 	statusID    uint64
+	statusLabel statusLabel
 	exeInput    string
 	exeError    string
 	configError string
@@ -95,6 +108,7 @@ func runTask(w *gui.Window, status string, work func(application) application, d
 	}
 	a.busy, a.status, a.failed = true, status, false
 	a.statusID++
+	updateStatusLabel(w)
 	motionFor(w)
 	snapshot := *a
 	w.InvalidateLayout()
@@ -103,7 +117,10 @@ func runTask(w *gui.Window, status string, work func(application) application, d
 		w.QueueCommand(func(w *gui.Window) {
 			previous := a.current
 			next.busy, next.card, next.motion, next.picking = false, a.card, a.motion, a.picking
+			// The label timer may have fired while the task was running
+			next.statusLabel = a.statusLabel
 			*a = next
+			updateStatusLabel(w)
 			if next.current != previous {
 				animateSelection(w, previous, next.current)
 			}
@@ -118,6 +135,32 @@ func runTask(w *gui.Window, status string, work func(application) application, d
 	}()
 }
 
+// updateStatusLabel drops messages that change again within one second
+func updateStatusLabel(w *gui.Window) {
+	a := gui.State[application](w)
+	label := &a.statusLabel
+	message := statusMessage{text: a.status, failed: a.status != "" && a.failed}
+	// Returning to the visible text cancels any pending change
+	if message == label.visible {
+		label.pending = nil
+		return
+	}
+	// Repeating the same pending message leaves its timer running
+	if label.pending != nil && *label.pending == message {
+		return
+	}
+	label.pending = &message
+	time.AfterFunc(time.Second, func() {
+		w.QueueCommand(func(w *gui.Window) {
+			// Check identity so an interrupted message has to wait a full second again
+			if label.pending == &message {
+				label.visible, label.pending = message, nil
+				w.InvalidateLayout()
+			}
+		})
+	})
+}
+
 // clearStatusLater restores the passive hint unless a newer operation is active
 func clearStatusLater(w *gui.Window, id uint64) {
 	time.AfterFunc(6*time.Second, func() {
@@ -125,7 +168,7 @@ func clearStatusLater(w *gui.Window, id uint64) {
 			a := gui.State[application](w)
 			if a.statusID == id {
 				a.status, a.failed = "", false
-				w.InvalidateLayout()
+				updateStatusLabel(w)
 			}
 		})
 	})
@@ -224,6 +267,7 @@ func pickFile(w *gui.Window, title, path string, filters []gui.NativeFileFilter,
 				case gui.DialogError:
 					a.statusID++
 					a.status, a.failed = "File picker failed. "+result.ErrorMessage, true
+					updateStatusLabel(w)
 					if w.DialogIsVisible() {
 						w.NativeMessageDialog(gui.NativeMessageDialogCfg{Title: "BorderlessFS", Body: result.ErrorMessage, Level: gui.AlertCritical})
 					}

@@ -34,10 +34,10 @@ func mainView(w *gui.Window) gui.View {
 	a := gui.State[application](w)
 	m := motionFor(w)
 	status, statusColor := statusHint, muted
-	if a.status != "" {
-		status = a.status
+	if visible := a.statusLabel.visible; visible.text != "" {
+		status = visible.text
 		switch {
-		case a.failed:
+		case visible.failed:
 			statusColor = failure
 		case status == unknownModeStatus:
 			statusColor = warning
