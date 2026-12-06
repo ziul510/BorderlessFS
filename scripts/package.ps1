@@ -18,10 +18,16 @@ if ($output -eq $repo -or $output.StartsWith($prefix, [StringComparison]::Ordina
 
 $names = 'BorderlessFS.exe', 'LICENSE', 'THIRD_PARTY_NOTICES'
 $files = (Join-Path $output $names[0]), (Join-Path $repo $names[1]), (Join-Path $repo $names[2])
+if (-not (Test-Path -LiteralPath $files[0] -PathType Leaf)) {
+    throw 'BorderlessFS.exe is missing. Run scripts/build.ps1 first.'
+}
+$exeName = "BorderlessFS-$Tag.exe"
+$exePath = Join-Path $output $exeName
 $zipName = "BorderlessFS-$Tag-x64.zip"
 $zipPath = Join-Path $output $zipName
 $tempZip = Join-Path $output ('.borderlessfs-' + [guid]::NewGuid() + '.tmp')
 try {
+    Copy-Item -LiteralPath $files[0] -Destination $exePath -Force
     $archive = [IO.Compression.ZipFile]::Open($tempZip, [IO.Compression.ZipArchiveMode]::Create)
     try {
         $checksums = for ($i = 0; $i -lt $names.Count; $i++) {
@@ -36,7 +42,7 @@ try {
     $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $tempZip).Hash.ToLowerInvariant()
     Move-Item -LiteralPath $tempZip -Destination $zipPath -Force
     [IO.File]::WriteAllText("$zipPath.sha256", "$hash  $zipName" + [char]10, [Text.UTF8Encoding]::new($false))
-    Get-Item -LiteralPath $zipPath, "$zipPath.sha256"
+    Get-Item -LiteralPath $exePath, $zipPath, "$zipPath.sha256"
 } finally {
     if (Test-Path -LiteralPath $tempZip) { Remove-Item -LiteralPath $tempZip }
 }
