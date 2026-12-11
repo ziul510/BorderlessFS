@@ -5,7 +5,7 @@ go 1.26.0
 require (
 	github.com/go-gui-org/go-glyph v1.31.0
 	github.com/go-gui-org/go-gui v0.101.0
-	golang.org/x/sys v0.50.0
+	golang.org/x/sys v0.51.0
 )
 
 require (
