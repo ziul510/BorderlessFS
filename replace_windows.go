@@ -16,11 +16,7 @@ func applyMode(path string, target mode) error {
 		return errors.New("invalid display mode")
 	}
 	// Resolve links so the user's selection keeps pointing at the same file
-	path, err := filepath.EvalSymlinks(path)
-	if err != nil {
-		return err
-	}
-	path, err = filepath.Abs(path)
+	path, err := resolveConfigPath(path)
 	if err != nil {
 		return err
 	}
@@ -76,4 +72,60 @@ func applyMode(path string, target mode) error {
 		return err
 	}
 	return windows.MoveFileEx(source, destination, windows.MOVEFILE_REPLACE_EXISTING|windows.MOVEFILE_WRITE_THROUGH)
+}
+
+// resolveConfigPath uses the Windows file handle to follow junctions and symlinks
+func resolveConfigPath(path string) (string, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer file.Close()
+
+	const volumeNameDOS, volumeNameGUID = 0, 1
+	volumeFormat := uint32(volumeNameDOS)
+	buf := make([]uint16, windows.MAX_PATH)
+	// Windows reports the required buffer size for longer paths
+	for {
+		n, err := windows.GetFinalPathNameByHandle(windows.Handle(file.Fd()), &buf[0], uint32(len(buf)), volumeFormat)
+		// A junction can lead to a volume with no drive letter
+		if errors.Is(err, windows.ERROR_PATH_NOT_FOUND) && volumeFormat == volumeNameDOS {
+			volumeFormat = volumeNameGUID
+			continue
+		}
+		if err != nil {
+			// Some drivers and SMB servers cannot return a normalized path by handle
+			if fallback := resolveConfigPathFallback(path, file); fallback != "" {
+				return fallback, nil
+			}
+			return "", &os.PathError{Op: "resolve", Path: path, Err: err}
+		}
+		if n < uint32(len(buf)) {
+			// Keep the extended-length prefix Windows supplies for the replacement
+			return windows.UTF16ToString(buf[:n]), nil
+		}
+		buf = make([]uint16, n)
+	}
+}
+
+// resolveConfigPathFallback accepts the old resolver's path only for the opened file
+func resolveConfigPathFallback(path string, file *os.File) string {
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return ""
+	}
+	resolved, err = filepath.Abs(resolved)
+	if err != nil {
+		return ""
+	}
+	opened, err := file.Stat()
+	if err != nil {
+		return ""
+	}
+	// Lstat checks the replacement entry itself if a link was missed or changed
+	candidate, err := os.Lstat(resolved)
+	if err != nil || !os.SameFile(opened, candidate) {
+		return ""
+	}
+	return resolved
 }
